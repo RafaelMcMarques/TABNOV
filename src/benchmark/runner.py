@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -34,10 +35,17 @@ def main():
                 f"Environment for {model} not found. Run: python scripts/setup_models.py"
             )
 
-        # call the adapter, for now it has no input and output, will have those formatted layer
-        result = subprocess.run(
-            [str(python), str(ROOT / config["adapter"])], cwd=ROOT
-        )
+        with TemporaryDirectory() as directory:
+            command = [str(python), str(ROOT / config["adapter"])]
+            if model == "TabPFNu":
+                import numpy as np
+                from adbench_loader import load_dataset
+
+                input_path = Path(directory) / "input.npz"
+                np.savez(input_path, **load_dataset())
+                command.extend(["--input", str(input_path)])
+
+            result = subprocess.run(command, cwd=ROOT)
         if result.returncode:
             raise SystemExit(result.returncode)
 
