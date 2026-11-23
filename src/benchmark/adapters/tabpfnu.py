@@ -11,21 +11,20 @@ import torch
 
 from tabpfn_extensions import TabPFNClassifier, TabPFNRegressor
 from tabpfn_extensions.unsupervised import TabPFNUnsupervisedModel
-from tabpfn_extensions.unsupervised.experiments import (
-    OutlierDetectionUnsupervisedExperiment,
-)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, help="NPZ file containing X and y")
+    parser.add_argument(
+        "--input", required=True,
+    )
     args = parser.parse_args()
 
     with np.load(args.input, allow_pickle=False) as data:
-        X, y = data["X"], data["y"]
+        X_train, y_train = data["X_train"], data["y_train"]
+        X_test, y_test = data["X_test"], data["y_test"]
 
-    attribute_names = [f"feature_{i}" for i in range(X.shape[1])]
-    print('loaded dataset:', X.shape)
+    print('loaded dataset:', X_train.shape, X_test.shape)
 
     torch.set_num_threads(4)
     clf = TabPFNClassifier(n_estimators=1, device="cpu", random_state=42)
@@ -36,21 +35,18 @@ def main():
     )
     print('Built model')
 
-    # Run outlier detection
-    exp_outlier = OutlierDetectionUnsupervisedExperiment(
-        task_type="unsupervised",
-    )
-    results = exp_outlier.run(
-        tabpfn=model_unsupervised,
-        X=torch.tensor(X, dtype=torch.float32),
-        y=torch.tensor(y),
-        attribute_names=attribute_names,
-        indices=[0, 1],  # Keep the first CPU check small.
+    # Labels are available but unused by this unsupervised method.
+    indices = [0, 1]  # Keep the CPU check small.
+    X_context = torch.as_tensor(X_train[:, indices], dtype=torch.float32)
+    X_query = torch.as_tensor(X_test[:, indices], dtype=torch.float32)
+
+    model_unsupervised.fit(X_context)
+    log_p = model_unsupervised.outliers(
+        X_query,
         n_permutations=1,
-        should_plot=False,
     )
+    print({"log_p": log_p.numpy()})
     print('Ran experiment')
-    print(results)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ from sklearn.model_selection import train_test_split
 
 
 def load_dataset(n_samples=64, seed=42):
-    """Use ADBench to load breastw, then subset its training split for CPU use."""
+    """Load breastw with at most n_samples rows per train/test split."""
 
     #TODO: change the way datasets are downloaded for when 
     #      working with multiple datasets
@@ -38,10 +38,14 @@ def load_dataset(n_samples=64, seed=42):
         dataset="4_breastw", seed=seed, generate_duplicates=False,
     )
     data = generator.generator(la=1.0, minmax=False)
-    X, y = data["X_train"], data["y_train"]
 
-    if n_samples < len(y):
-        X, _, y, _ = train_test_split(
-            X, y, train_size=n_samples, stratify=y, random_state=seed,
-        )
-    return {"X": X, "y": y}
+    for split in ("train", "test"):
+        X, y = data[f"X_{split}"], data[f"y_{split}"]
+        if n_samples < len(y):
+            # use train_test_split to subsample (not for splitting data)
+            X, _, y, _ = train_test_split(
+                X, y, train_size=n_samples, stratify=y, random_state=seed,
+            )
+        data[f"X_{split}"], data[f"y_{split}"] = X, y
+
+    return data

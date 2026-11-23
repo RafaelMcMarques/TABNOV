@@ -1,5 +1,7 @@
 """ Taken from https://github.com/A-Chicharito-S/FoMo-0D/blob/main/ReadMe.md """
 
+import argparse
+import numpy as np
 import os
 from pathlib import Path
 import sys
@@ -22,26 +24,39 @@ os.environ.update(
 import torch
 from fomo_hub import FoMo0DHub   # the HuggingFace hub-aware class wrapper for FoMo-0D
 
+
+def to_model_input(X, num_features):
+    """Pad features and add FoMo's batch dimension: (rows, 1, features)."""
+    if X.shape[1] > num_features:
+        raise ValueError(f"FoMo supports at most {num_features} input features")
+    X = torch.as_tensor(X, dtype=torch.float32)
+    return torch.nn.functional.pad(X, (0, num_features - X.shape[1])).unsqueeze(1)
+
+
 def main():
-    # 1) Download + rebuild the model from the Hub
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True, help="NPZ file containing X and y")
+    args = parser.parse_args()
+
+    with np.load(args.input, allow_pickle=False) as data:
+        X_train = data["X_train"]
+        X_test = data["X_test"]
+
+    # Download + rebuild the model from the Hub
     repo_id = "YuchenShen/FoMo-0D"
     model = FoMo0DHub.from_pretrained(repo_id, map_location="cpu").eval()
 
     print("Model loaded successfully from Hub.")
 
-    # 2) Create dummy input matching FoMo-0D’s expected shape (seq_len, batch_size, num_features)
-    # For example: (seq_len=10, batch=3, num_features=100)
-    bs = 3
-    train_x = torch.randn(5000, bs, model.config["num_features"])
-    test_x = torch.randn(10, bs, model.config["num_features"])
 
+    X_train = to_model_input(X_train, num_features=model.config["num_features"])
+    X_test = to_model_input(X_test, num_features=model.config["num_features"])
 
-    # 3) Run forward pass
+    #call model
     with torch.no_grad():
-        out = model(train_x=train_x, test_x=test_x)  # (test_x_seq_len=10, batch_size, num_classes=2)
+        out = model(train_x=X_train, test_x=X_test)  
 
     print(f"Output shape: {out.shape} and type: {type(out)}")
-    # would be: "Output shape: torch.Size([10, 3, 2]) and type: <class 'torch.Tensor'>"
 
 if __name__ == "__main__":
     main()
