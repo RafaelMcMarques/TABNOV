@@ -20,8 +20,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="NPZ file containing X and y")
     args = parser.parse_args()
+
     with np.load(args.input, allow_pickle=False) as data:
         X, y = data["X"], data["y"]
+
     attribute_names = [f"feature_{i}" for i in range(X.shape[1])]
     print('loaded dataset:', X.shape)
 

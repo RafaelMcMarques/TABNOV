@@ -14,7 +14,7 @@ delu==0.0.26
 flatbuffers==25.12.19
 fonttools==4.65.0
 formulaic==1.2.2
-fsspec==2026.9.0
+fsspec[http]==2026.9.0
 gast==0.7.0
 google-pasta==0.2.0
 graphviz==0.21

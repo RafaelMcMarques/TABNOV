@@ -1,28 +1,44 @@
 """Load a small ADBench dataset for an initial pipeline check."""
 
 from pathlib import Path
-from urllib.request import urlretrieve
 
-import numpy as np
+import adbench
+import fsspec
+from adbench.datasets.data_generator import DataGenerator
 from sklearn.model_selection import train_test_split
 
 
-ROOT = Path(__file__).resolve().parents[2]
-
-
 def load_dataset(n_samples=64, seed=42):
-    """Download/cache breastw and return a reproducible, stratified subset."""
-    path = ROOT / ".venv" / "adbench" / "4_breastw.npz"
+    """Use ADBench to load breastw, then subset its training split for CPU use."""
+
+    #TODO: change the way datasets are downloaded for when 
+    #      working with multiple datasets
+
+
+    directory = Path(adbench.__file__).parent / "datasets"
+    folders = ("Classical", "CV_by_ResNet18", "NLP_by_BERT")
+
+    # DataGenerator indexes all three folders, even for a classical dataset.
+    for folder in folders:
+        (directory / folder).mkdir(parents=True, exist_ok=True)
+
+    path = directory / "Classical" / "4_breastw.npz"
     if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        urlretrieve(
+        # Fetch only the required file without using GitHub's rate-limited API.
+        temporary = path.with_suffix(".npz.part")
+        fsspec.filesystem("http").get_file(
             "https://raw.githubusercontent.com/Minqi824/ADBench/main/"
             "adbench/datasets/Classical/4_breastw.npz",
-            path,
+            str(temporary),
+            timeout=30,
         )
+        temporary.replace(path)
 
-    with np.load(path, allow_pickle=False) as data:
-        X, y = data["X"], data["y"]
+    generator = DataGenerator(
+        dataset="4_breastw", seed=seed, generate_duplicates=False,
+    )
+    data = generator.generator(la=1.0, minmax=False)
+    X, y = data["X_train"], data["y_train"]
 
     if n_samples < len(y):
         X, _, y, _ = train_test_split(
