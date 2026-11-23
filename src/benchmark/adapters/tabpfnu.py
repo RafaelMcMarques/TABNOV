@@ -4,25 +4,19 @@
 
 """Run a small CPU outlier detection example on data supplied by the runner."""
 
-import argparse
-
-import numpy as np
 import torch
 
 from tabpfn_extensions import TabPFNClassifier, TabPFNRegressor
 from tabpfn_extensions.unsupervised import TabPFNUnsupervisedModel
 
+from run_io import load_input, parse_run_dir, save_predictions
+
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--input", required=True,
-    )
-    args = parser.parse_args()
-
-    with np.load(args.input, allow_pickle=False) as data:
-        X_train, y_train = data["X_train"], data["y_train"]
-        X_test, y_test = data["X_test"], data["y_test"]
+    run_dir = parse_run_dir(__doc__)
+    data = load_input(run_dir)
+    X_train, y_train = data["X_train"], data["y_train"]
+    X_test, y_test = data["X_test"], data["y_test"]
 
     print('loaded dataset:', X_train.shape, X_test.shape)
 
@@ -45,7 +39,10 @@ def main():
         X_query,
         n_permutations=1,
     )
-    print({"log_p": log_p.numpy()})
+    predictions = log_p.detach().cpu().numpy()
+    save_predictions(run_dir, log_p=predictions)
+
+    print({"log_p": predictions})
     print('Ran experiment')
 
 

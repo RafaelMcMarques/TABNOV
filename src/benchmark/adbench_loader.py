@@ -7,6 +7,8 @@ import fsspec
 from adbench.datasets.data_generator import DataGenerator
 from sklearn.model_selection import train_test_split
 
+from adapters.run_io import save_npz
+
 
 def load_dataset(n_samples=64, seed=42):
     """Load breastw with at most n_samples rows per train/test split."""
@@ -49,3 +51,12 @@ def load_dataset(n_samples=64, seed=42):
         data[f"X_{split}"], data[f"y_{split}"] = X, y
 
     return data
+
+
+def prepare_input(run_dir):
+    """Write the shared train/test arrays once, publishing only a complete NPZ."""
+
+    path = Path(run_dir) / "input.npz"
+    if path.exists():
+        raise FileExistsError(f"Run input already exists: {path}")
+    return save_npz(path, **load_dataset())

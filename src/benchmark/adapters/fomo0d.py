@@ -1,10 +1,8 @@
-""" Taken from https://github.com/A-Chicharito-S/FoMo-0D/blob/main/ReadMe.md """
-
-import argparse
-import numpy as np
 import os
 from pathlib import Path
 import sys
+
+from run_io import load_input, parse_run_dir, save_predictions
 
 # FoMo and its modified PFN package are bundled sources, not installed packages.
 FOMO_ROOT = Path(__file__).resolve().parents[3] / "models" / "FoMo-0D"
@@ -34,13 +32,10 @@ def to_model_input(X, num_features):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, help="NPZ file containing X and y")
-    args = parser.parse_args()
-
-    with np.load(args.input, allow_pickle=False) as data:
-        X_train = data["X_train"]
-        X_test = data["X_test"]
+    run_dir = parse_run_dir(__doc__)
+    data = load_input(run_dir)
+    X_train = data["X_train"]
+    X_test = data["X_test"]
 
     # Download + rebuild the model from the Hub
     repo_id = "YuchenShen/FoMo-0D"
@@ -48,13 +43,14 @@ def main():
 
     print("Model loaded successfully from Hub.")
 
-
     X_train = to_model_input(X_train, num_features=model.config["num_features"])
     X_test = to_model_input(X_test, num_features=model.config["num_features"])
 
     #call model
     with torch.no_grad():
         out = model(train_x=X_train, test_x=X_test)  
+
+    save_predictions(run_dir, logits=out.detach().cpu().numpy())
 
     print(f"Output shape: {out.shape} and type: {type(out)}")
 
