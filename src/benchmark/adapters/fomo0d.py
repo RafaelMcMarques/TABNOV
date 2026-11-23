@@ -1,8 +1,10 @@
+import io
 import os
 from pathlib import Path
 import sys
+from zipfile import ZipFile
 
-from run_io import load_input, parse_run_dir, save_predictions
+from run_io import load_config, load_input, parse_run_dir, save_predictions
 
 # FoMo and its modified PFN package are bundled sources, not installed packages.
 FOMO_ROOT = Path(__file__).resolve().parents[3] / "models" / "FoMo-0D"
@@ -31,17 +33,37 @@ def to_model_input(X, num_features):
     return torch.nn.functional.pad(X, (0, num_features - X.shape[1])).unsqueeze(1)
 
 
+def load_model(weights_source):
+    if weights_source == "huggingface":
+        return FoMo0DHub.from_pretrained("YuchenShen/FoMo-0D", map_location="cpu").eval()
+    if weights_source != "ckpt.zip":
+        raise ValueError("weights_source must be 'huggingface' or 'ckpt.zip'")
+
+    with ZipFile(FOMO_ROOT / "ckpt.zip") as archive:
+        checkpoint_name, = [name for name in archive.namelist() if name.endswith("best.ckpt")]
+        checkpoint = torch.load(
+            io.BytesIO(archive.read(checkpoint_name)), map_location="cpu", weights_only=True,
+        )
+    model = FoMo0DHub()
+    weights = dict(checkpoint["state_dict"])
+    # Lightning saves an extra copy of the loss weights outside the model.
+    if not torch.equal(weights.pop("criterion.weight"), model.model.criterion.weight):
+        raise ValueError("Checkpoint loss weights do not match the FoMo model")
+    model.load_state_dict(weights, strict=True)
+    return model.eval()
+
+
 def main():
     run_dir = parse_run_dir(__doc__)
+    config = load_config(run_dir)
     data = load_input(run_dir)
     X_train = data["X_train"]
     X_test = data["X_test"]
 
-    # Download + rebuild the model from the Hub
-    repo_id = "YuchenShen/FoMo-0D"
-    model = FoMo0DHub.from_pretrained(repo_id, map_location="cpu").eval()
+    weights_source = config.get("weights_source", "huggingface")
+    model = load_model(weights_source)
 
-    print("Model loaded successfully from Hub.")
+    print(f"Model loaded successfully from {weights_source}.")
 
     X_train = to_model_input(X_train, num_features=model.config["num_features"])
     X_test = to_model_input(X_test, num_features=model.config["num_features"])

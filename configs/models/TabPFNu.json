@@ -1,5 +1,7 @@
 {
   "python_env": "environments/TabPFNu/.venv",
   "setup_script": "environments/TabPFNu/setup.py",
-  "adapter": "src/benchmark/adapters/tabpfnu.py"
+  "adapter": "src/benchmark/adapters/tabpfnu.py",
+  "n_permutations": 1,
+  "feature_indices": [0, 1]
 }

@@ -4,19 +4,32 @@
 
 """Run a small CPU outlier detection example on data supplied by the runner."""
 
+from math import factorial
+
 import torch
 
 from tabpfn_extensions import TabPFNClassifier, TabPFNRegressor
 from tabpfn_extensions.unsupervised import TabPFNUnsupervisedModel
 
-from run_io import load_input, parse_run_dir, save_predictions
+from run_io import load_config, load_input, parse_run_dir, save_predictions
 
 
 def main():
     run_dir = parse_run_dir(__doc__)
+    config = load_config(run_dir)
     data = load_input(run_dir)
     X_train, y_train = data["X_train"], data["y_train"]
     X_test, y_test = data["X_test"], data["y_test"]
+
+    indices = config.get("feature_indices", [0, 1])
+    n_permutations = config.get("n_permutations", 1)
+    if (not isinstance(indices, list) or not indices
+            or any(type(i) is not int or i < 0 or i >= X_train.shape[1] for i in indices)
+            or len(set(indices)) != len(indices)):
+        raise ValueError("feature_indices must be a nonempty list of distinct, valid column indices")
+    if (type(n_permutations) is not int or n_permutations < 1
+            or n_permutations > factorial(len(indices))):
+        raise ValueError("n_permutations must be between 1 and factorial(len(feature_indices))")
 
     print('loaded dataset:', X_train.shape, X_test.shape)
 
@@ -30,14 +43,13 @@ def main():
     print('Built model')
 
     # Labels are available but unused by this unsupervised method.
-    indices = [0, 1]  # Keep the CPU check small.
     X_context = torch.as_tensor(X_train[:, indices], dtype=torch.float32)
     X_query = torch.as_tensor(X_test[:, indices], dtype=torch.float32)
 
     model_unsupervised.fit(X_context)
     log_p = model_unsupervised.outliers(
         X_query,
-        n_permutations=1,
+        n_permutations=n_permutations,
     )
     predictions = log_p.detach().cpu().numpy()
     save_predictions(run_dir, log_p=predictions)

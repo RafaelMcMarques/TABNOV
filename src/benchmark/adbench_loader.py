@@ -10,8 +10,11 @@ from sklearn.model_selection import train_test_split
 from adapters.run_io import save_npz
 
 
-def load_dataset(n_samples=64, seed=42):
-    """Load breastw with at most n_samples rows per train/test split."""
+def load_dataset(max_train_rows=64, max_test_rows=64, seed=42):
+    """Load breastw with independent caps on the train and test row counts."""
+    for name, limit in (("max_train_rows", max_train_rows), ("max_test_rows", max_test_rows)):
+        if type(limit) is not int or limit < 1:
+            raise ValueError(f"{name} must be a positive integer")
 
     #TODO: change the way datasets are downloaded for when 
     #      working with multiple datasets
@@ -41,22 +44,24 @@ def load_dataset(n_samples=64, seed=42):
     )
     data = generator.generator(la=1.0, minmax=False)
 
-    for split in ("train", "test"):
+    for split, limit in (("train", max_train_rows), ("test", max_test_rows)):
         X, y = data[f"X_{split}"], data[f"y_{split}"]
-        if n_samples < len(y):
+        if limit < len(y):
             # use train_test_split to subsample (not for splitting data)
             X, _, y, _ = train_test_split(
-                X, y, train_size=n_samples, stratify=y, random_state=seed,
+                X, y, train_size=limit, stratify=y, random_state=seed,
             )
         data[f"X_{split}"], data[f"y_{split}"] = X, y
 
     return data
 
 
-def prepare_input(run_dir):
+def prepare_input(run_dir, max_train_rows=64, max_test_rows=64):
     """Write the shared train/test arrays once, publishing only a complete NPZ."""
 
     path = Path(run_dir) / "input.npz"
     if path.exists():
         raise FileExistsError(f"Run input already exists: {path}")
-    return save_npz(path, **load_dataset())
+    return save_npz(path, **load_dataset(
+        max_train_rows=max_train_rows, max_test_rows=max_test_rows,
+    ))

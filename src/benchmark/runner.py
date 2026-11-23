@@ -46,7 +46,11 @@ def main():
             )
         models.append((python, ROOT / config["adapter"], model_dir))
 
-    prepare_input(run_dir)
+    prepare_input(
+        run_dir,
+        max_train_rows=benchmark.get("max_train_rows", 64),
+        max_test_rows=benchmark.get("max_test_rows", 64),
+    )
 
     for python, adapter, model_dir in models:
         result = subprocess.run(
