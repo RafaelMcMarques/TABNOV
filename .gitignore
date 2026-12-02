@@ -5,4 +5,4 @@ __pycache__/
 docs/fomo-setup.md
 .venv*
 .cache/
-/data/adbench/datasets/**/*.npz
+/data/adbench/**/*

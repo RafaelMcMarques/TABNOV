@@ -1,8 +1,2 @@
-models:
-  - FoMo0D
-  - TabPFNu
-
-# Maximum rows retained from each split after ADBench creates train/test data.
-# Smaller splits are kept as-is; rows are never duplicated to reach these caps.
-max_train_rows: 64
-max_test_rows: 64
+folds: 3
+seed: 42
