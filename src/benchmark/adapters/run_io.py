@@ -1,6 +1,6 @@
 # NEEDS to be runnable in every model environment, regardless of Python version.
 # Use only the standard library and NumPy; avoid version-specific syntax and APIs.
-"""Shared file I/O for benchmark run directories."""
+"""Shared argument parsing and dataset/prediction I/O for model adapters."""
 
 import argparse
 import json
@@ -9,26 +9,36 @@ from pathlib import Path
 import numpy as np
 
 
-def parse_run_dir(description):
-    """Read the adapter's model directory and reject existing predictions."""
+def parse_args(description):
+    """Read explicit input, configuration, and output paths."""
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument(
-        "--run-dir", required=True, type=Path,
-    )
-    run_dir = parser.parse_args().run_dir.resolve()
-    return run_dir
+    parser.add_argument("--fold-path", required=True, type=Path)
+    parser.add_argument("--dataset-path", required=True, type=Path)
+    parser.add_argument("--config-path", required=True, type=Path)
+    parser.add_argument("--out-path", required=True, type=Path)
+    args = parser.parse_args()
+    for name, path in vars(args).items():
+        setattr(args, name, path.expanduser().resolve())
+    return args
 
 
-def load_input(run_dir):
-    """Load the shared train/test arrays from a model's run directory."""
-    path = Path(run_dir).parent / "input.npz"
-    with np.load(str(path), allow_pickle=False) as data:
-        return {key: data[key] for key in ("X_train", "y_train", "X_test", "y_test")}
+def load_input(dataset_path, fold_path):
+    """Select fold samples once, inside the adapter's Python environment."""
+    with np.load(str(dataset_path), allow_pickle=False) as data:
+        X, y = data["X"], data["y"]
+    with np.load(str(fold_path), allow_pickle=False) as fold:
+        # Fold arrays contain original dataset row indices, not sample values.
+        return {
+            "X_train": X[fold["train_X"]],
+            "y_train": y[fold["train_y"]],
+            "X_test": X[fold["test_X"]],
+            "y_test": y[fold["test_y"]],
+        }
 
 
-def load_config(run_dir):
-    """Read this model's saved configuration, rather than the live project file."""
-    with (Path(run_dir) / "config.json").open() as file:
+def load_config(config_path):
+    """Read the model configuration supplied to the adapter."""
+    with Path(config_path).open() as file:
         return json.load(file)
 
 
@@ -50,6 +60,6 @@ def save_npz(path, **arrays):
     return path
 
 
-def save_predictions(run_dir, **arrays):
-    """Save model-specific raw arrays in this model's predictions.npz."""
-    return save_npz(Path(run_dir) / "predictions.npz", **arrays)
+def save_predictions(out_path, **arrays):
+    """Save model-specific raw arrays directly in the output directory."""
+    return save_npz(Path(out_path) / "predictions.npz", **arrays)

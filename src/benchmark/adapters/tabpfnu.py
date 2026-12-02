@@ -11,13 +11,13 @@ import torch
 from tabpfn_extensions import TabPFNClassifier, TabPFNRegressor
 from tabpfn_extensions.unsupervised import TabPFNUnsupervisedModel
 
-from run_io import load_config, load_input, parse_run_dir, save_predictions
+from run_io import load_config, load_input, parse_args, save_predictions
 
 
 def main():
-    run_dir = parse_run_dir(__doc__)
-    config = load_config(run_dir)
-    data = load_input(run_dir)
+    args = parse_args(__doc__)
+    config = load_config(args.config_path)
+    data = load_input(args.dataset_path, args.fold_path)
     X_train, y_train = data["X_train"], data["y_train"]
     X_test, y_test = data["X_test"], data["y_test"]
 
@@ -52,7 +52,7 @@ def main():
         n_permutations=n_permutations,
     )
     predictions = log_p.detach().cpu().numpy()
-    save_predictions(run_dir, log_p=predictions)
+    save_predictions(args.out_path, log_p=predictions)
 
     print({"log_p": predictions})
     print('Ran experiment')

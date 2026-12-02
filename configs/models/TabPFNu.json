@@ -1,4 +1,5 @@
 {
+  "model_name": "TabPFNu",
   "python_env": "environments/TabPFNu/.venv",
   "setup_script": "environments/TabPFNu/setup.py",
   "adapter": "src/benchmark/adapters/tabpfnu.py",

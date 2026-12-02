@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile
 
-from run_io import load_config, load_input, parse_run_dir, save_predictions
+from run_io import load_config, load_input, parse_args, save_predictions
 
 # FoMo and its modified PFN package are bundled sources, not installed packages.
 FOMO_ROOT = Path(__file__).resolve().parents[3] / "models" / "FoMo-0D"
@@ -54,9 +54,9 @@ def load_model(weights_source):
 
 
 def main():
-    run_dir = parse_run_dir(__doc__)
-    config = load_config(run_dir)
-    data = load_input(run_dir)
+    args = parse_args(__doc__)
+    config = load_config(args.config_path)
+    data = load_input(args.dataset_path, args.fold_path)
     X_train = data["X_train"]
     X_test = data["X_test"]
 
@@ -72,7 +72,7 @@ def main():
     with torch.no_grad():
         out = model(train_x=X_train, test_x=X_test)  
 
-    save_predictions(run_dir, logits=out.detach().cpu().numpy())
+    save_predictions(args.out_path, logits=out.detach().cpu().numpy())
 
     print(f"Output shape: {out.shape} and type: {type(out)}")
 

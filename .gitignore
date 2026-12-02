@@ -6,3 +6,5 @@ docs/fomo-setup.md
 .venv*
 .cache/
 /data/adbench/**/*
+/INSTRUCTIONS.md
+out
