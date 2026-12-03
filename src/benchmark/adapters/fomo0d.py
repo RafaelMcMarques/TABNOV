@@ -60,7 +60,7 @@ def load_model(weights_source):
 
 
 def main():
-    """Score the selected fold with FoMo and save its anomaly scores."""
+    """Score the selected fold with FoMo and save scores with test labels."""
     args = parse_args(__doc__)
     config = load_config(args.config_path)
     data = load_input(args.dataset_path, args.fold_path)
@@ -79,7 +79,7 @@ def main():
         logits = model(train_x=X_train, test_x=X_test)
 
     anomaly_score = to_standard_output(logits)
-    save_predictions(args.out_path, anomaly_score, data["test_idx"])
+    save_predictions(args.out_path, anomaly_score, data["y_test"])
 
 
 if __name__ == "__main__":

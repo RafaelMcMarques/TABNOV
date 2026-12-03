@@ -61,7 +61,7 @@ def main():
         n_permutations=n_permutations,
     )
     anomaly_score = to_standard_output(log_p)
-    save_predictions(args.out_path, anomaly_score, data["test_idx"])
+    save_predictions(args.out_path, anomaly_score, data["y_test"])
 
 
 if __name__ == "__main__":
