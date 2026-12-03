@@ -33,6 +33,12 @@ def to_model_input(X, num_features):
     return torch.nn.functional.pad(X, (0, num_features - X.shape[1])).unsqueeze(1)
 
 
+def to_standard_output(logits):
+    """Convert FoMo's binary logits into one anomaly score per row."""
+    # The logit difference preserves the ranking of the anomaly probability.
+    return (logits[:, 0, 1] - logits[:, 0, 0]).detach().cpu().numpy()
+
+
 def load_model(weights_source):
     if weights_source == "huggingface":
         return FoMo0DHub.from_pretrained("YuchenShen/FoMo-0D", map_location="cpu").eval()
@@ -54,6 +60,7 @@ def load_model(weights_source):
 
 
 def main():
+    """Score the selected fold with FoMo and save its anomaly scores."""
     args = parse_args(__doc__)
     config = load_config(args.config_path)
     data = load_input(args.dataset_path, args.fold_path)
@@ -68,13 +75,12 @@ def main():
     X_train = to_model_input(X_train, num_features=model.config["num_features"])
     X_test = to_model_input(X_test, num_features=model.config["num_features"])
 
-    #call model
     with torch.no_grad():
-        out = model(train_x=X_train, test_x=X_test)  
+        logits = model(train_x=X_train, test_x=X_test)
 
-    save_predictions(args.out_path, logits=out.detach().cpu().numpy())
+    anomaly_score = to_standard_output(logits)
+    save_predictions(args.out_path, anomaly_score, data["test_idx"])
 
-    print(f"Output shape: {out.shape} and type: {type(out)}")
 
 if __name__ == "__main__":
     main()

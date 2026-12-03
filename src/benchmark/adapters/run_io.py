@@ -23,16 +23,18 @@ def parse_args(description):
 
 
 def load_input(dataset_path, fold_path):
-    """Select fold samples once, inside the adapter's Python environment."""
+    """Load fold samples and the original row indices of the test features."""
     with np.load(str(dataset_path), allow_pickle=False) as data:
         X, y = data["X"], data["y"]
     with np.load(str(fold_path), allow_pickle=False) as fold:
         # Fold arrays contain original dataset row indices, not sample values.
+        test_idx = fold["test_X"]
         return {
             "X_train": X[fold["train_X"]],
             "y_train": y[fold["train_y"]],
-            "X_test": X[fold["test_X"]],
+            "X_test": X[test_idx],
             "y_test": y[fold["test_y"]],
+            "test_idx": test_idx,
         }
 
 
@@ -60,6 +62,10 @@ def save_npz(path, **arrays):
     return path
 
 
-def save_predictions(out_path, **arrays):
-    """Save model-specific raw arrays directly in the output directory."""
-    return save_npz(Path(out_path) / "predictions.npz", **arrays)
+def save_predictions(out_path, anomaly_score, test_idx):
+    """Write the standardized scores and row indices to predictions.npz."""
+    return save_npz(
+        Path(out_path) / "predictions.npz",
+        anomaly_score=anomaly_score,
+        test_idx=test_idx,
+    )
