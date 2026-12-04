@@ -3,6 +3,7 @@
   "python_env": "environments/TabPFNu/.venv",
   "setup_script": "environments/TabPFNu/setup.py",
   "adapter": "src/benchmark/adapters/tabpfnu.py",
+  "checkpoint_name": "tabpfn-v3.5-20260909.safetensors",
   "n_permutations": 1,
   "feature_indices": [0, 1]
 }

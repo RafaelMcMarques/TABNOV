@@ -2,9 +2,10 @@
 __pycache__/
 
 
-docs/fomo-setup.md
+AGENTS.md
 .venv*
 .cache/
 /data/adbench/**/*
-/INSTRUCTIONS.md
+/environments/FoMo0D/weights/
+/environments/TabPFNu/weights/
 out

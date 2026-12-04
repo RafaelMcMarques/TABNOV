@@ -1,17 +1,23 @@
-#  Copyright (c) Prior Labs GmbH 2025.
-#  Licensed under the Apache License, Version 2.0
-#  Modified for TABNOV
-
 """Run a small CPU outlier detection example on data supplied by the runner."""
 
 from math import factorial
+import os
+from pathlib import Path
+
+# Configure Hugging Face before the TabPFN imports.
+os.environ["HF_HUB_OFFLINE"] = "1"
 
 import torch
 
-from tabpfn_extensions import TabPFNClassifier, TabPFNRegressor
+from tabpfn import TabPFNClassifier, TabPFNRegressor
 from tabpfn_extensions.unsupervised import TabPFNUnsupervisedModel
 
 from run_io import load_config, load_input, parse_args, save_predictions
+
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = ROOT / "configs" / "models" / "TabPFNu.json"
+WEIGHTS_DIR = ROOT / "environments" / "TabPFNu" / "weights"
 
 
 def to_model_input(X, indices):
@@ -33,6 +39,19 @@ def main():
     """Score the selected fold with TabPFNu and save its anomaly scores."""
     args = parse_args(__doc__)
     config = load_config(args.config_path)
+    checkpoint_name = config.get("checkpoint_name")
+    if "checkpoint_name" not in config:
+        checkpoint_name = load_config(DEFAULT_CONFIG)["checkpoint_name"]
+    if (not isinstance(checkpoint_name, str) or Path(checkpoint_name).name != checkpoint_name
+            or not checkpoint_name.endswith(".safetensors")):
+        raise ValueError("checkpoint_name must be a .safetensors filename")
+    checkpoint = WEIGHTS_DIR / checkpoint_name
+    if not checkpoint.is_file():
+        raise FileNotFoundError(
+            f"Missing TabPFN checkpoint {checkpoint}. "
+            f"Run environments/TabPFNu/setup.py with {args.config_path} to prepare the weights."
+        )
+
     data = load_input(args.dataset_path, args.fold_path)
     X_train, X_test = data["X_train"], data["X_test"]
 
@@ -47,8 +66,8 @@ def main():
     print('loaded dataset:', X_train.shape, X_test.shape)
 
     torch.set_num_threads(4)
-    clf = TabPFNClassifier(n_estimators=1, device="cpu", random_state=42)
-    reg = TabPFNRegressor(n_estimators=1, device="cpu", random_state=42)
+    clf = TabPFNClassifier(model_path=checkpoint, n_estimators=1, device="cpu", random_state=42)
+    reg = TabPFNRegressor(model_path=checkpoint, n_estimators=1, device="cpu", random_state=42)
     model_unsupervised = TabPFNUnsupervisedModel(
         tabpfn_clf=clf,
         tabpfn_reg=reg,

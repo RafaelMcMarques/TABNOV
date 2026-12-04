@@ -7,19 +7,12 @@ from zipfile import ZipFile
 from run_io import load_config, load_input, parse_args, save_predictions
 
 # FoMo and its modified PFN package are bundled sources, not installed packages.
-FOMO_ROOT = Path(__file__).resolve().parents[3] / "models" / "FoMo-0D"
+ROOT = Path(__file__).resolve().parents[3]
+FOMO_ROOT = ROOT / "models" / "FoMo-0D"
 sys.path.insert(0, str(FOMO_ROOT))
 
-# Configure the model process before importing PyTorch or Hugging Face.
-# Weights are downloaded on first run and cached inside this Python environment.
-environment = Path(sys.prefix)
-os.environ.update(
-    OMP_NUM_THREADS="4",
-    MKL_NUM_THREADS="4",
-    HF_HUB_CACHE=str(environment / "huggingface" / "hub"),
-    HF_XET_CACHE=str(environment / "huggingface" / "xet"),
-    HF_HUB_DISABLE_XET="1",
-)
+# Set CPU thread limits before importing PyTorch.
+os.environ.update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
 
 import torch
 from fomo_hub import FoMo0DHub   # the HuggingFace hub-aware class wrapper for FoMo-0D
@@ -41,7 +34,16 @@ def to_standard_output(logits):
 
 def load_model(weights_source):
     if weights_source == "huggingface":
-        return FoMo0DHub.from_pretrained("YuchenShen/FoMo-0D", map_location="cpu").eval()
+        weights_dir = ROOT / "environments" / "FoMo0D" / "weights"
+        for name in ("config.json", "model.safetensors"):
+            if not (weights_dir / name).is_file():
+                raise FileNotFoundError(
+                    f"Missing FoMo weights file {weights_dir / name}. "
+                    "Run environments/FoMo0D/setup.py to prepare the weights."
+                )
+        return FoMo0DHub.from_pretrained(
+            weights_dir, map_location="cpu", local_files_only=True,
+        ).eval()
     if weights_source != "ckpt.zip":
         raise ValueError("weights_source must be 'huggingface' or 'ckpt.zip'")
 
